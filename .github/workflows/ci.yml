@@ -10,6 +10,19 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: kelas
+          POSTGRES_PASSWORD: kelas
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kelas" --health-interval 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://kelas:kelas@127.0.0.1:5432/kelas_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

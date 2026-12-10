@@ -9,7 +9,13 @@ import {
   validatorCompiler,
 } from 'fastify-type-provider-zod';
 import type { Env } from './config/env.js';
+import { academicRoutes } from './modules/academic/academic.routes.js';
+import { announcementRoutes } from './modules/announcement/announcement.routes.js';
+import { attendanceRoutes } from './modules/attendance/attendance.routes.js';
+import { gradingRoutes } from './modules/grading/grading.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { registerAuth } from './modules/identity/auth.guard.js';
+import { authRoutes } from './modules/identity/auth.routes.js';
 import { createDb, type Db } from './shared/db.js';
 import { registerErrorHandler } from './shared/error-handler.js';
 
@@ -47,7 +53,14 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
     transform: jsonSchemaTransform,
   });
 
+  registerAuth(app, db);
+
   await app.register(healthRoutes, { prefix: '/api', db });
+  await app.register(authRoutes, { prefix: '/api', db, env });
+  await app.register(academicRoutes, { prefix: '/api', db });
+  await app.register(attendanceRoutes, { prefix: '/api', db });
+  await app.register(gradingRoutes, { prefix: '/api', db });
+  await app.register(announcementRoutes, { prefix: '/api', db });
 
   return app;
 }

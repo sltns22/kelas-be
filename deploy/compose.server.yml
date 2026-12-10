@@ -30,6 +30,7 @@ services:
       DATABASE_URL: postgres://kelas:${POSTGRES_PASSWORD}@db:5432/${DB_NAME}
       SESSION_SECRET: ${SESSION_SECRET:?isi SESSION_SECRET}
       TRUST_PROXY: 'true'
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
   proxy:
     image: caddy:2
     restart: unless-stopped
