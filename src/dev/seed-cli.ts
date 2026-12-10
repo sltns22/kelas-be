@@ -1,6 +1,6 @@
-import { loadEnv } from '../src/config/env.js';
-import { DEMO_PASSWORD, resetData, seedDemo } from '../src/dev/seed-demo.js';
-import { createDb } from '../src/shared/db.js';
+import { loadEnv } from '../config/env.js';
+import { DEMO_PASSWORD, resetData, seedDemo } from './seed-demo.js';
+import { createDb } from '../shared/db.js';
 
 const env = loadEnv();
 if (env.APP_ENV === 'production') {
