@@ -120,6 +120,14 @@ describe('tugas dan PR', () => {
     expect(list).toHaveLength(8);
   });
 
+  it('detail tugas memuat judul dan mata pelajaran, dan tertutup untuk guru sekolah lain', async () => {
+    const res = await call('guru1', 'GET', `/api/assignments/${ids.mathTask}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ title: 'PR Pecahan halaman 24', subjectName: 'Matematika', className: 'Kelas 4A', studentCount: 8 });
+    expect((await call('guru-b', 'GET', `/api/assignments/${ids.mathTask}`)).statusCode).toBe(404);
+    expect((await call('ortu1', 'GET', `/api/assignments/${ids.mathTask}`)).statusCode).toBe(403);
+  });
+
   it('guru kelas lain tidak bisa melihat tugas kelas ini', async () => {
     expect((await call('guru-b', 'GET', `/api/assignments?classId=${ids.class4A}`)).statusCode).toBe(404);
     expect((await call('guru-b', 'GET', `/api/assignments/${ids.mathTask}/submissions`)).statusCode).toBe(404);

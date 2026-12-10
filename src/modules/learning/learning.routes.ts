@@ -100,6 +100,28 @@ export const learningRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
   );
 
   app.get(
+    '/assignments/:id',
+    {
+      preHandler: needs('student:read'),
+      schema: {
+        tags: ['tugas'],
+        summary: 'Detail satu tugas',
+        params: z.object({ id: z.uuid() }),
+        response: { 200: assignmentSchema },
+      },
+    },
+    async (req) => {
+      const auth = requireAuth(req);
+      const assignment = await learningRepository.detail(db, auth.schoolId, req.params.id);
+      if (!assignment) throw new NotFoundError('Tugas tidak ditemukan');
+      if (!auth.roles.includes('principal')) {
+        await assertCanTeachClass(db, auth, assignment.classId, assignment.subjectId);
+      }
+      return assignment;
+    },
+  );
+
+  app.get(
     '/assignments/:id/submissions',
     {
       preHandler: needs('student:read'),

@@ -69,8 +69,8 @@ export async function seedDemo(db: Db): Promise<DemoIds> {
 
   const admin = await addUser('admin', 'Admin Sekolah');
   const kepsek = await addUser('kepsek', 'Bu Kepala Sekolah');
-  const guru1 = await addUser('guru1', 'Bu Sari (Wali Kelas 4A)');
-  const guru2 = await addUser('guru2', 'Pak Budi (Wali Kelas 5A)');
+  const guru1 = await addUser('guru1', 'Bu Sari');
+  const guru2 = await addUser('guru2', 'Pak Budi');
   const ortu1 = await addUser('ortu1', 'Ibu Ani');
   const ortu2 = await addUser('ortu2', 'Bapak Joko');
   const ortu3 = await addUser('ortu3', 'Ibu Rina');

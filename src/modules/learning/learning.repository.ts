@@ -81,6 +81,23 @@ export const learningRepository = {
     return rows;
   },
 
+  async detail(db: Db, schoolId: string, id: string): Promise<AssignmentRow | undefined> {
+    const { rows } = await db.query<AssignmentRow>(
+      `SELECT a.id, a.class_id AS "classId", c.name AS "className", a.subject_id AS "subjectId",
+              sub.name AS "subjectName", a.title, a.description, a.due_date AS "dueDate",
+              (SELECT count(*)::int FROM submissions x
+                WHERE x.assignment_id = a.id AND x.submitted_by IS NOT NULL) AS "submittedCount",
+              (SELECT count(*)::int FROM students s
+                WHERE s.class_id = a.class_id AND s.is_active) AS "studentCount"
+         FROM assignments a
+         JOIN classes c ON c.id = a.class_id
+         JOIN subjects sub ON sub.id = a.subject_id
+        WHERE a.id = $1 AND a.school_id = $2`,
+      [id, schoolId],
+    );
+    return rows[0];
+  },
+
   async listSubmissions(db: Db, schoolId: string, assignmentId: string): Promise<SubmissionLine[]> {
     const { rows } = await db.query<SubmissionLine>(
       `SELECT s.id AS "studentId", s.nis, s.full_name AS "fullName", x.content,
