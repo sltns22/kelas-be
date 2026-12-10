@@ -57,34 +57,40 @@ Kata sandi semua akun: `demo12345`
 
 | ID | Peran | Dipakai untuk |
 |---|---|---|
-| `admin` | Admin sekolah | Kelola kelas dan siswa |
-| `kepsek` | Kepala sekolah | Buat pengumuman, terbitkan rapor |
-| `guru1` | Wali kelas 4A | Absensi, nilai Matematika dan B. Indonesia, catatan rapor |
-| `guru2` | Wali kelas 5A | Nilai IPAS dan PPKn (4A) |
-| `ortu1` | Orang tua | 2 anak di kelas 4A |
-| `ortu2` | Orang tua | 1 anak di kelas 4A |
-| `ortu3` | Orang tua | 1 anak di kelas 5A (tidak melihat pengumuman kelas 4A) |
+| `admin` | Admin sekolah | Kelola akun, kelas, siswa, wali, guru mengajar, jadwal, impor |
+| `kepsek` | Kepala sekolah | Rekap kehadiran, pengumuman, terbitkan rapor, lihat izin |
+| `guru1` | Wali kelas 4A | Absensi, nilai, tugas, putuskan izin, catatan dan terbit rapor |
+| `guru2` | Wali kelas 5A | Nilai IPAS dan PPKn (4A); tidak bisa mengubah kelas 4A di luar itu |
+| `ortu1` | Orang tua | 2 anak di kelas 4A (Adi, Bunga) |
+| `ortu2` | Orang tua | 1 anak di 4A (Cahyo), punya satu pengajuan izin menunggu |
+| `ortu3` | Orang tua | 1 anak di 5A (tidak melihat data 4A) |
 | `siswa1` | Siswa | Dewi Lestari, kelas 4A |
 | `guru-b` | Guru sekolah lain | Bukti data antar sekolah terpisah |
 
-## 4. Alur demo yang disarankan (sekitar 10 menit)
+## 4. Alur demo yang disarankan (sekitar 15 menit)
 
-1. **Guru** (`guru1`): buka Absensi, kelas 4A. Semua siswa terisi Hadir. Ubah dua siswa jadi Sakit dan Alpa, lalu Simpan. Tunjukkan bahwa ini jalan di HP.
-2. **Guru**: buka Nilai, pilih Bahasa Indonesia. Isi Harian, UTS, UAS satu siswa. Tunjukkan nilai akhir terhitung otomatis. Kosongkan satu kolom dan tunjukkan "belum lengkap" (kosong bukan nol).
-3. **Wali kelas**: buka Rapor, kelas 4A, buka rapor satu siswa. Tulis catatan wali kelas. Lalu Terbitkan rapor kelas ini.
-4. **Orang tua** (`ortu1`): masuk dari HP lain. Lihat anak, riwayat kehadiran, lalu rapor. Cetak rapor.
-5. **Orang tua lain** (`ortu3`): tunjukkan tidak bisa melihat anak kelas 4A.
-6. **Kepala sekolah** (`kepsek`): buat pengumuman, tekan Bagikan lewat WhatsApp.
-7. **Admin** (`admin`): tambah kelas dan siswa.
-8. (Opsional) `guru-b`: masuk, hanya melihat kelas sekolahnya sendiri.
+1. **Guru** (`guru1`): Beranda menampilkan kehadiran hari ini dan pengajuan izin yang menunggu. Buka Absensi, ubah dua siswa jadi Sakit dan Alpa, Simpan.
+2. **Guru**: buka Izin, setujui pengajuan Cahyo. Absensi Cahyo terisi otomatis untuk tanggal izinnya.
+3. **Guru**: buka Nilai, pilih Bahasa Indonesia, isi Harian, UTS, UAS satu siswa. Nilai akhir terhitung. Kosongkan satu kolom: "belum lengkap" (kosong bukan nol).
+4. **Guru**: buka Tugas, buat PR baru. Buka PR Pecahan, beri nilai dan umpan balik.
+5. **Wali kelas**: buka Rapor, kelas 4A, buka rapor satu siswa, tulis catatan. Terbitkan rapor kelas.
+6. **Orang tua** (`ortu1`, di HP): Beranda menunjukkan tugas yang belum dikumpulkan per anak. Buka anak, kumpulkan tugas, lihat kehadiran. Ajukan sakit di menu Izin. Lihat Jadwal dan Rapor, lalu cetak.
+7. **Orang tua lain** (`ortu3`): tidak bisa melihat anak kelas 4A.
+8. **Kepala sekolah** (`kepsek`): buat pengumuman, bagikan lewat WhatsApp.
+9. **Admin** (`admin`): Kelola, tab Pengguna: buat akun guru baru (kata sandi sementara ditampilkan sekali). Masuk dengan akun itu: ia wajib mengganti kata sandi. Tab Impor siswa: unggah CSV, periksa, impor. Tab Siswa dan wali: hubungkan akun orang tua ke siswa. Tab Guru mengajar: tugaskan guru. Menu Jadwal: tambah jam pelajaran.
+10. (Opsional) `guru-b`: hanya melihat kelas sekolahnya sendiri.
 
-Template rapor: sekolah demo memakai template A (Kurikulum Merdeka). Untuk melihat template B (angka dan predikat), jalankan di database:
+Template rapor: sekolah demo memakai template A (Kurikulum Merdeka). Untuk template B (angka dan predikat):
 
 ```
 UPDATE schools SET report_template = 'B' WHERE name = 'SD Negeri Demo';
 ```
 
-## 5. Backup dan pulihkan (server Linux)
+## 5. Pasang di HP (PWA)
+
+Buka alamat server di Chrome Android lalu pilih "Pasang aplikasi" atau "Tambahkan ke layar utama". Di iPhone: Safari, tombol Bagikan, "Tambah ke Layar Utama". Pemasangan butuh HTTPS atau `localhost`. Saat tidak ada koneksi, tampil halaman offline. Data nilai dan rapor tidak disimpan di perangkat.
+
+## 6. Backup dan pulihkan (server Linux)
 
 ```
 deploy/backup.sh kelas-staging .env.staging /srv/kelas-backups
@@ -93,11 +99,21 @@ deploy/restore.sh kelas-staging .env.staging /srv/kelas-backups/kelas-AAAAMMDD-J
 
 Salin folder backup ke flashdisk atau cloud. Uji pemulihan di staging tiap bulan.
 
-## 6. Yang belum ada di demo ini
+## 7. Pengujian
 
-- Impor siswa dari Excel
-- Pengajuan izin oleh orang tua (izin dicatat guru lewat absensi)
-- Pemasangan sebagai aplikasi (PWA) dan halaman offline
-- Notifikasi WhatsApp otomatis (sekarang tombol bagikan manual)
+```
+cd kelas-backend && npm test       # 58 tes, memakai PostgreSQL asli (database kelas_test)
+cd kelas-frontend && npm run e2e   # 25 langkah di browser Edge; API dan Vite harus jalan
+```
+
+Setelah `npm run e2e`, jalankan `npm run seed` di `kelas-backend` untuk memulihkan data demo.
+
+## 8. Yang belum ada
+
+- Modul ujian, keuangan, BK/UKS, perpustakaan, inventaris, surat dan administrasi, pesan antar pengguna
 - Login dua langkah (MFA) untuk admin
-- Pengujian tampilan di HP Android murah dan jaringan lambat
+- Notifikasi WhatsApp otomatis (sekarang tombol bagikan manual)
+- Unggah berkas pada tugas (sekarang teks)
+- Absensi lewat kartu (IoT)
+- Pengujian di HP Android murah dan jaringan lambat, serta tinjauan keamanan oleh pihak independen
+- Dasbor orang tua belum menampilkan notifikasi dorong (push)
