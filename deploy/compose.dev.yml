@@ -1,0 +1,14 @@
+name: kelas-dev
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: kelas
+      POSTGRES_PASSWORD: kelas
+      POSTGRES_DB: kelas_dev
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - dbdata:/var/lib/postgresql
+volumes:
+  dbdata:

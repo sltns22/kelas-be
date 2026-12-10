@@ -1,0 +1,49 @@
+# Dipakai untuk staging dan production. Beda hanya berkas env dan nama proyek:
+#   docker compose -p kelas-staging --env-file .env.staging -f deploy/compose.server.yml up -d
+#   docker compose -p kelas-prod    --env-file .env.production -f deploy/compose.server.yml up -d
+# Wajib diisi di berkas env: POSTGRES_PASSWORD, DB_NAME, SESSION_SECRET, KELAS_IMAGE, SITE_ADDRESS
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kelas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:?isi DB_NAME}
+    volumes:
+      - dbdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kelas -d ${DB_NAME}']
+      interval: 10s
+      retries: 5
+  api:
+    image: ${KELAS_IMAGE:?isi KELAS_IMAGE}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:?isi APP_ENV}
+      HOST: 0.0.0.0
+      PORT: '3000'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://kelas:${POSTGRES_PASSWORD}@db:5432/${DB_NAME}
+      SESSION_SECRET: ${SESSION_SECRET:?isi SESSION_SECRET}
+      TRUST_PROXY: 'true'
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../kelas-frontend/dist:/srv:ro
+      - caddydata:/data
+volumes:
+  dbdata:
+  caddydata:
