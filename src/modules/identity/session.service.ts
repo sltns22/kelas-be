@@ -10,6 +10,7 @@ export interface AuthContext {
   fullName: string;
   schoolId: string;
   roles: Role[];
+  mustChangePassword: boolean;
 }
 
 export function hashToken(token: string): string {
@@ -42,13 +43,14 @@ interface SessionRow {
   user_id: string;
   school_id: string;
   full_name: string;
+  must_change_password: boolean;
   roles: Role[];
 }
 
 /** Sesi hanya sah bila belum dicabut, belum kedaluwarsa, pengguna aktif, dan keanggotaan aktif. */
 export async function findSession(db: Db, token: string): Promise<AuthContext | null> {
   const { rows } = await db.query<SessionRow>(
-    `SELECT s.user_id, s.school_id, u.full_name,
+    `SELECT s.user_id, s.school_id, u.full_name, u.must_change_password,
             COALESCE(array_agg(ra.role_code) FILTER (WHERE ra.role_code IS NOT NULL), '{}') AS roles
        FROM sessions s
        JOIN users u ON u.id = s.user_id AND u.is_active
@@ -59,10 +61,16 @@ export async function findSession(db: Db, token: string): Promise<AuthContext | 
         AND ra.valid_from <= current_date
         AND (ra.valid_until IS NULL OR ra.valid_until >= current_date)
       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now()
-      GROUP BY s.user_id, s.school_id, u.full_name`,
+      GROUP BY s.user_id, s.school_id, u.full_name, u.must_change_password`,
     [hashToken(token)],
   );
   const row = rows[0];
   if (!row || row.roles.length === 0) return null;
-  return { userId: row.user_id, schoolId: row.school_id, fullName: row.full_name, roles: row.roles };
+  return {
+    userId: row.user_id,
+    schoolId: row.school_id,
+    fullName: row.full_name,
+    roles: row.roles,
+    mustChangePassword: row.must_change_password,
+  };
 }

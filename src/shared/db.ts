@@ -15,17 +15,47 @@ export interface Db {
     text: string,
     params?: unknown[],
   ): Promise<QueryResult<T>>;
+  /** Menjalankan beberapa kueri dalam satu transaksi. Dibatalkan bila fungsi melempar galat. */
+  tx<T>(fn: (db: Db) => Promise<T>): Promise<T>;
   end(): Promise<void>;
+}
+
+type Queryable = Pick<pg.Pool | pg.PoolClient, 'query'>;
+
+function wrap(runner: Queryable, tx: Db['tx'], end: Db['end']): Db {
+  return {
+    query: async <T extends object>(text: string, params?: unknown[]) => {
+      const result = await runner.query(text, params);
+      return { rows: result.rows as T[] };
+    },
+    tx,
+    end,
+  };
 }
 
 /** Pool tidak membuka koneksi sampai kueri pertama. */
 export function createDb(connectionString: string): Db {
   const pool = new pg.Pool({ connectionString, max: 10, connectionTimeoutMillis: 5_000 });
-  return {
-    query: async <T extends object>(text: string, params?: unknown[]) => {
-      const result = await pool.query(text, params);
-      return { rows: result.rows as T[] };
+
+  const root: Db = wrap(
+    pool,
+    async <T>(fn: (db: Db) => Promise<T>) => {
+      const client = await pool.connect();
+      // Di dalam transaksi, tx() bersarang memakai transaksi yang sama.
+      const inner: Db = wrap(client, (nested) => nested(inner), async () => undefined);
+      try {
+        await client.query('BEGIN');
+        const result = await fn(inner);
+        await client.query('COMMIT');
+        return result;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
     },
-    end: () => pool.end(),
-  };
+    () => pool.end(),
+  );
+  return root;
 }

@@ -42,6 +42,33 @@ export const attendanceRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, {
     },
   );
 
+  app.get(
+    '/attendance/summary',
+    {
+      preHandler: needs('student:read'),
+      schema: {
+        tags: ['absensi'],
+        summary: 'Rekap kehadiran seluruh kelas pada satu tanggal',
+        querystring: z.object({ date: dateSchema }),
+        response: {
+          200: z.array(
+            z.object({
+              classId: z.uuid(),
+              className: z.string(),
+              total: z.number().int(),
+              hadir: z.number().int(),
+              izin: z.number().int(),
+              sakit: z.number().int(),
+              alpa: z.number().int(),
+              belumDicatat: z.number().int(),
+            }),
+          ),
+        },
+      },
+    },
+    async (req) => attendanceRepository.classSummary(db, requireAuth(req).schoolId, req.query.date),
+  );
+
   app.put(
     '/attendance',
     {

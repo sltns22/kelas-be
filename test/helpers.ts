@@ -15,6 +15,7 @@ export const testEnv = loadEnv({
 export function fakeDb(overrides: Partial<Db> = {}): Db {
   return {
     query: async () => ({ rows: [] }),
+    tx: async (fn) => fn(fakeDb(overrides)),
     end: async () => undefined,
     ...overrides,
   };

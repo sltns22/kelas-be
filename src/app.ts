@@ -10,10 +10,14 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Env } from './config/env.js';
 import { academicRoutes } from './modules/academic/academic.routes.js';
+import { adminRoutes } from './modules/admin/admin.routes.js';
 import { announcementRoutes } from './modules/announcement/announcement.routes.js';
 import { attendanceRoutes } from './modules/attendance/attendance.routes.js';
 import { gradingRoutes } from './modules/grading/grading.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
+import { leaveRoutes } from './modules/leave/leave.routes.js';
+import { learningRoutes } from './modules/learning/learning.routes.js';
+import { scheduleRoutes } from './modules/schedule/schedule.routes.js';
 import { registerAuth } from './modules/identity/auth.guard.js';
 import { authRoutes } from './modules/identity/auth.routes.js';
 import { createDb, type Db } from './shared/db.js';
@@ -61,6 +65,10 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
   await app.register(attendanceRoutes, { prefix: '/api', db });
   await app.register(gradingRoutes, { prefix: '/api', db });
   await app.register(announcementRoutes, { prefix: '/api', db });
+  await app.register(leaveRoutes, { prefix: '/api', db });
+  await app.register(learningRoutes, { prefix: '/api', db });
+  await app.register(scheduleRoutes, { prefix: '/api', db });
+  await app.register(adminRoutes, { prefix: '/api', db });
 
   return app;
 }

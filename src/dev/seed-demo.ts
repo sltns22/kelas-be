@@ -1,4 +1,4 @@
-import { CURRENT_ACADEMIC_YEAR, CURRENT_TERM } from '../config/academic.js';
+import { addDays, CURRENT_ACADEMIC_YEAR, CURRENT_TERM, todayInSchool } from '../config/academic.js';
 import { hashPassword } from '../modules/identity/password.js';
 import type { Role } from '../modules/identity/permissions.js';
 import type { Db } from '../shared/db.js';
@@ -16,6 +16,8 @@ export interface DemoIds {
   students4A: string[];
   students5A: string[];
   studentB: string;
+  mathTask: string;
+  leaveId: string;
 }
 
 async function insertId(db: Db, text: string, params: unknown[]): Promise<string> {
@@ -174,6 +176,72 @@ export async function seedDemo(db: Db): Promise<DemoIds> {
     }
   }
 
+  // Jadwal Senin sampai Jumat untuk kelas 4A.
+  const timetable: [number, string, string, keyof typeof subjects, string][] = [
+    [1, '07:30', '09:00', 'matematika', guru1],
+    [1, '09:30', '11:00', 'indonesia', guru1],
+    [2, '07:30', '09:00', 'ipas', guru2],
+    [2, '09:30', '11:00', 'ppkn', guru2],
+    [3, '07:30', '09:00', 'matematika', guru1],
+    [3, '09:30', '11:00', 'ipas', guru2],
+    [4, '07:30', '09:00', 'indonesia', guru1],
+    [4, '09:30', '11:00', 'ppkn', guru2],
+    [5, '07:30', '09:00', 'matematika', guru1],
+  ];
+  for (const [day, start, end, subject, teacher] of timetable) {
+    await db.query(
+      `INSERT INTO schedule_entries (school_id, class_id, subject_id, teacher_user_id, day_of_week, start_time, end_time)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [schoolA, class4A, subjects[subject], teacher, day, start, end],
+    );
+  }
+
+  // Kehadiran 10 hari terakhir untuk kelas 4A, supaya dasbor dan rekap tidak kosong.
+  const today = todayInSchool();
+  for (let back = 1; back <= 10; back++) {
+    const date = addDays(today, -back);
+    if (new Date(`${date}T00:00:00Z`).getUTCDay() === 0) continue;
+    for (const [i, studentId] of students4A.entries()) {
+      const status = (i + back) % 11 === 0 ? 'sakit' : (i * 3 + back) % 13 === 0 ? 'izin' : (i + back * 2) % 17 === 0 ? 'alpa' : 'hadir';
+      await db.query(
+        `INSERT INTO attendance_records (school_id, student_id, class_id, date, status, recorded_by)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [schoolA, studentId, class4A, date, status, guru1],
+      );
+    }
+  }
+
+  // Dua tugas. Adi sudah mengumpulkan dan dinilai; Bunga mengumpulkan dan menunggu nilai.
+  const mathTask = await insertId(
+    db,
+    `INSERT INTO assignments (school_id, class_id, subject_id, title, description, due_date, created_by)
+     VALUES ($1, $2, $3, 'PR Pecahan halaman 24', 'Kerjakan soal nomor 1 sampai 10 di buku latihan.', $4, $5) RETURNING id`,
+    [schoolA, class4A, subjects.matematika, addDays(today, 3), guru1],
+  );
+  await db.query(
+    `INSERT INTO assignments (school_id, class_id, subject_id, title, description, due_date, created_by)
+     VALUES ($1, $2, $3, 'Menulis cerita liburan', 'Tulis cerita liburanmu minimal 10 kalimat.', $4, $5)`,
+    [schoolA, class4A, subjects.indonesia, addDays(today, 7), guru1],
+  );
+  await db.query(
+    `INSERT INTO submissions (school_id, assignment_id, student_id, content, submitted_by, score, feedback, graded_by, graded_at)
+     VALUES ($1, $2, $3, 'Sudah dikerjakan semua, nomor 7 dibantu ibu.', $4, 90, 'Bagus, teliti.', $5, now())`,
+    [schoolA, mathTask, s1, ortu1, guru1],
+  );
+  await db.query(
+    `INSERT INTO submissions (school_id, assignment_id, student_id, content, submitted_by)
+     VALUES ($1, $2, $3, 'Selesai, ada satu soal yang belum paham.', $4)`,
+    [schoolA, mathTask, s2, ortu1],
+  );
+
+  // Satu pengajuan izin yang menunggu keputusan wali kelas.
+  const leaveId = await insertId(
+    db,
+    `INSERT INTO leave_requests (school_id, student_id, date_from, date_to, type, reason, requested_by)
+     VALUES ($1, $2, $3, $4, 'izin', 'Mengikuti acara keluarga di luar kota.', $5) RETURNING id`,
+    [schoolA, s3, addDays(today, 1), addDays(today, 2), ortu2],
+  );
+
   await db.query(
     `INSERT INTO announcements (school_id, title, body, created_by)
      VALUES ($1, 'Selamat datang di KELAS', 'Ini pengumuman contoh untuk seluruh sekolah.', $2)`,
@@ -185,5 +253,5 @@ export async function seedDemo(db: Db): Promise<DemoIds> {
     [schoolA, class4A, guru1],
   );
 
-  return { schoolA, schoolB, class4A, class5A, classB, subjects, students4A, students5A, studentB };
+  return { schoolA, schoolB, class4A, class5A, classB, subjects, students4A, students5A, studentB, mathTask, leaveId };
 }

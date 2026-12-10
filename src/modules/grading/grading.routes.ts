@@ -118,7 +118,7 @@ export const gradingRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
       if (valid !== ids.length) {
         throw new AppError(400, 'INVALID_STUDENT', 'Ada siswa yang bukan anggota kelas ini');
       }
-      await gradingRepository.save(db, auth.schoolId, classId, subjectId, term, auth.userId, entries);
+      await db.tx((tx) => gradingRepository.save(tx, auth.schoolId, classId, subjectId, term, auth.userId, entries));
       await writeAudit(db, {
         schoolId: auth.schoolId,
         actorUserId: auth.userId,

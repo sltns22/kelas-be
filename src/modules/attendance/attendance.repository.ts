@@ -17,6 +17,17 @@ export interface AttendanceInput {
   note: string | null;
 }
 
+export interface ClassAttendanceSummary {
+  classId: string;
+  className: string;
+  total: number;
+  hadir: number;
+  izin: number;
+  sakit: number;
+  alpa: number;
+  belumDicatat: number;
+}
+
 export interface AttendanceDay {
   date: string;
   status: AttendanceStatus;
@@ -72,6 +83,27 @@ export const attendanceRepository = {
         records.map((r) => r.note),
       ],
     );
+  },
+
+  /** Rekap per kelas pada satu tanggal untuk dasbor kepala sekolah dan admin. */
+  async classSummary(db: Db, schoolId: string, date: string): Promise<ClassAttendanceSummary[]> {
+    const { rows } = await db.query<ClassAttendanceSummary>(
+      `SELECT c.id AS "classId", c.name AS "className",
+              count(s.id)::int AS total,
+              count(*) FILTER (WHERE a.status = 'hadir')::int AS hadir,
+              count(*) FILTER (WHERE a.status = 'izin')::int AS izin,
+              count(*) FILTER (WHERE a.status = 'sakit')::int AS sakit,
+              count(*) FILTER (WHERE a.status = 'alpa')::int AS alpa,
+              count(*) FILTER (WHERE s.id IS NOT NULL AND a.status IS NULL)::int AS "belumDicatat"
+         FROM classes c
+         LEFT JOIN students s ON s.class_id = c.id AND s.is_active
+         LEFT JOIN attendance_records a ON a.student_id = s.id AND a.date = $2::date
+        WHERE c.school_id = $1
+        GROUP BY c.id, c.name, c.grade_level
+        ORDER BY c.grade_level, c.name`,
+      [schoolId, date],
+    );
+    return rows;
   },
 
   async summaryForStudent(db: Db, schoolId: string, studentId: string): Promise<Record<AttendanceStatus, number>> {

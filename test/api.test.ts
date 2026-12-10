@@ -9,7 +9,7 @@ import { loginAs, realDb, testEnv } from './helpers.js';
 let db: Db;
 let app: FastifyInstance;
 let ids: DemoIds;
-const TODAY = '2026-12-10';
+const TODAY = '2030-01-15';
 const sessions = new Map<string, { cookie: string }>();
 
 async function call(
@@ -144,7 +144,7 @@ describe('absensi', () => {
   it('menyimpan ulang memperbarui, bukan menggandakan', async () => {
     const a = ids.students4A[0];
     await call('guru1', 'PUT', '/api/attendance', { classId: ids.class4A, date: TODAY, records: [{ studentId: a, status: 'izin' }] });
-    const { rows } = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM attendance_records WHERE student_id = $1', [a]);
+    const { rows } = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM attendance_records WHERE student_id = $1 AND date = $2', [a, TODAY]);
     expect(rows[0]?.n).toBe(1);
   });
 

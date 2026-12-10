@@ -3,20 +3,22 @@ import { z } from 'zod';
 import { CURRENT_TERM } from '../../config/academic.js';
 import type { Env } from '../../config/env.js';
 import type { Db } from '../../shared/db.js';
-import { UnauthorizedError } from '../../shared/errors.js';
+import { AppError, UnauthorizedError } from '../../shared/errors.js';
 import { writeAudit } from './audit.js';
-import { authenticated, requireAuth } from './auth.guard.js';
-import { verifyAgainstDummy, verifyPassword } from './password.js';
+import { requireAuth, sessionOnly } from './auth.guard.js';
+import { hashPassword, verifyAgainstDummy, verifyPassword } from './password.js';
 import { ROLES } from './permissions.js';
 import {
   createSession,
   findSession,
+  hashToken,
   revokeSession,
   SESSION_COOKIE,
   SESSION_TTL_HOURS,
 } from './session.service.js';
 
 const LOGIN_RATE_WINDOW = '1 minute';
+export const MIN_PASSWORD_LENGTH = 10;
 const INVALID_LOGIN = 'ID atau kata sandi salah';
 
 const meSchema = z.object({
@@ -27,6 +29,7 @@ const meSchema = z.object({
   reportTemplate: z.enum(['A', 'B']),
   term: z.string(),
   roles: z.array(z.enum(ROLES)),
+  mustChangePassword: z.boolean(),
 });
 
 interface UserRow {
@@ -51,6 +54,7 @@ export const authRoutes: FastifyPluginAsyncZod<{ db: Db; env: Env }> = async (ap
       reportTemplate: school.report_template,
       term: CURRENT_TERM,
       roles: auth.roles,
+      mustChangePassword: auth.mustChangePassword,
     };
   }
 
@@ -143,9 +147,63 @@ export const authRoutes: FastifyPluginAsyncZod<{ db: Db; env: Env }> = async (ap
   app.get(
     '/auth/me',
     {
-      preHandler: authenticated,
+      preHandler: sessionOnly,
       schema: { tags: ['auth'], summary: 'Pengguna saat ini', response: { 200: meSchema } },
     },
     async (req) => describeMe(requireAuth(req)),
+  );
+
+  app.post(
+    '/auth/change-password',
+    {
+      preHandler: sessionOnly,
+      config: { rateLimit: { max: env.LOGIN_RATE_LIMIT_MAX, timeWindow: LOGIN_RATE_WINDOW } },
+      schema: {
+        tags: ['auth'],
+        summary: 'Ganti kata sandi sendiri. Sesi lain dicabut.',
+        body: z.object({
+          currentPassword: z.string().min(1).max(200),
+          newPassword: z.string().min(MIN_PASSWORD_LENGTH).max(200),
+        }),
+        response: { 200: meSchema },
+      },
+    },
+    async (req) => {
+      const auth = requireAuth(req);
+      const { currentPassword, newPassword } = req.body;
+      if (newPassword === currentPassword) {
+        throw new AppError(400, 'SAME_PASSWORD', 'Kata sandi baru harus berbeda dari yang lama');
+      }
+      const { rows } = await db.query<{ password_hash: string; login_id: string }>(
+        'SELECT password_hash, login_id FROM users WHERE id = $1',
+        [auth.userId],
+      );
+      const user = rows[0];
+      if (!user || !(await verifyPassword(user.password_hash, currentPassword))) {
+        throw new AppError(400, 'WRONG_PASSWORD', 'Kata sandi lama salah');
+      }
+      if (newPassword.toLowerCase().includes(user.login_id)) {
+        throw new AppError(400, 'WEAK_PASSWORD', 'Kata sandi tidak boleh memuat ID pengguna');
+      }
+
+      await db.query(
+        'UPDATE users SET password_hash = $2, must_change_password = false, updated_at = now() WHERE id = $1',
+        [auth.userId, await hashPassword(newPassword)],
+      );
+      const current = req.cookies[SESSION_COOKIE];
+      await db.query(
+        `UPDATE sessions SET revoked_at = now()
+          WHERE user_id = $1 AND revoked_at IS NULL AND token_hash <> $2`,
+        [auth.userId, current ? hashToken(current) : ''],
+      );
+      await writeAudit(db, {
+        schoolId: auth.schoolId,
+        actorUserId: auth.userId,
+        action: 'password.change',
+        entity: 'user',
+        entityId: auth.userId,
+      });
+      return describeMe({ ...auth, mustChangePassword: false });
+    },
   );
 };

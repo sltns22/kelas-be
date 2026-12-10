@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Db } from '../../shared/db.js';
-import { ForbiddenError, UnauthorizedError } from '../../shared/errors.js';
+import { AppError, ForbiddenError, UnauthorizedError } from '../../shared/errors.js';
 import { can, type Permission } from './permissions.js';
 import { findSession, SESSION_COOKIE, type AuthContext } from './session.service.js';
 
@@ -35,20 +35,34 @@ function assertSameOrigin(req: FastifyRequest): void {
   if (host !== req.headers.host) throw new ForbiddenError('Asal permintaan tidak diizinkan');
 }
 
+/** Pengguna sudah masuk. Tidak memeriksa kewajiban ganti kata sandi. */
 export function requireAuth(req: FastifyRequest): AuthContext {
   if (!req.auth) throw new UnauthorizedError();
   return req.auth;
 }
 
-/** preHandler: pengguna harus sudah masuk. */
-export async function authenticated(req: FastifyRequest): Promise<void> {
+function requireReadyAuth(req: FastifyRequest): AuthContext {
+  const auth = requireAuth(req);
+  if (auth.mustChangePassword) {
+    throw new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'Anda harus mengganti kata sandi dulu');
+  }
+  return auth;
+}
+
+/** preHandler: sudah masuk, tanpa syarat lain. Dipakai /auth/me, ganti kata sandi, dan keluar. */
+export async function sessionOnly(req: FastifyRequest): Promise<void> {
   requireAuth(req);
+}
+
+/** preHandler: sudah masuk dan tidak sedang wajib ganti kata sandi. */
+export async function authenticated(req: FastifyRequest): Promise<void> {
+  requireReadyAuth(req);
 }
 
 /** preHandler: pengguna harus punya izin tertentu. */
 export function needs(permission: Permission) {
   return async (req: FastifyRequest): Promise<void> => {
-    const auth = requireAuth(req);
+    const auth = requireReadyAuth(req);
     if (!can(auth.roles, permission)) throw new ForbiddenError();
   };
 }
