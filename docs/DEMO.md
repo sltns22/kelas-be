@@ -117,3 +117,58 @@ Setelah `npm run e2e`, jalankan `npm run seed` di `kelas-backend` untuk memulihk
 - Absensi lewat kartu (IoT)
 - Pengujian di HP Android murah dan jaringan lambat, serta tinjauan keamanan oleh pihak independen
 - Dasbor orang tua belum menampilkan notifikasi dorong (push)
+
+## 9. Website sekolah
+
+Tiga bagian, satu data:
+
+| Bagian | Alamat uji | Fungsi |
+|---|---|---|
+| Website publik (`kelas-web`) | http://localhost:4321 | Dibaca siapa saja. Berita, kegiatan, guru, prestasi, pendaftaran, kontak. |
+| Aplikasi KELAS | http://localhost:5173 | Perlu login. Menu "Situs web" untuk admin dan kepala sekolah. |
+| API | http://127.0.0.1:3000 | Dipakai keduanya. |
+
+Menyalakan website (setelah API dan database jalan, dan `npm run seed` sudah dijalankan):
+
+```
+cd kelas-web
+npm ci
+npm run dev        # http://localhost:4321
+```
+
+Alur demo website (5 menit):
+
+1. Buka website di HP. Lihat beranda, berita, kegiatan, dan buka satu foto.
+2. Masuk ke aplikasi sebagai `admin`. Buka Situs web, lalu Berita, dan tulis berita baru.
+3. Pasang foto sampul (foto diperkecil otomatis), lalu tekan Terbitkan.
+4. Muat ulang website. Berita baru tampil di beranda dalam sekitar satu menit.
+5. Ubah berita jadi draf. Berita hilang dari website.
+6. Buka Kegiatan, buat album, unggah beberapa foto, atur urutannya, terbitkan.
+
+Aturan penting untuk isi nyata:
+- Pastikan orang tua mengizinkan foto anak tampil di internet.
+- Jangan menulis nama lengkap anak tanpa izin.
+- Foto contoh di demo hanya gradasi warna.
+
+### Dua alamat di server sekolah
+
+```
+sdnegeri1desa.sch.id         -> website publik
+kelas.sdnegeri1desa.sch.id   -> aplikasi KELAS
+```
+
+Di berkas `.env.production` (tidak ikut git), selain isi lama, tambahkan:
+
+```
+KELAS_WEB_IMAGE=kelas-web:1
+SCHOOL_SLUG=<slug sekolah di basis data>
+WEB_ADDRESS=sdnegeri1desa.sch.id
+APP_ADDRESS=kelas.sdnegeri1desa.sch.id
+SITE_URL=https://sdnegeri1desa.sch.id
+APP_URL=https://kelas.sdnegeri1desa.sch.id
+INTERNAL_API_KEY=<acak, minimal 32 karakter>
+```
+
+- Awali alamat dengan `http://` bila TLS diurus di luar (misalnya Cloudflare Tunnel).
+- Alamat `/api/*` tidak dibuka di website publik. Hanya aplikasi yang memakainya.
+- Backup (`deploy/backup.sh`) kini menyimpan dua berkas: basis data (`.dump`) dan gambar (`.media.tar`). Pulihkan dengan `deploy/restore.sh`.

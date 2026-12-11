@@ -1,16 +1,53 @@
-{$SITE_ADDRESS} {
-	encode zstd gzip
+# Dua alamat, satu server:
+#   WEB_ADDRESS : website publik sekolah, contoh sdn1desa.sch.id
+#   APP_ADDRESS : aplikasi KELAS (perlu login), contoh kelas.sdn1desa.sch.id
+# Awali dengan http:// bila TLS ditangani di luar Caddy (misal Cloudflare Tunnel), atau saat uji lokal.
+# Kunci internal tidak pernah diterima dari luar: header X-Internal-Key dibuang di setiap pintu masuk.
 
+(keamanan) {
+	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}
+
+{$WEB_ADDRESS} {
+	import keamanan
+
+	# Gambar: langsung dari API, tanpa melewati server website.
+	handle_path /media/* {
+		rewrite * /api/public/media{path}
+		reverse_proxy api:3000 {
+			header_up -X-Internal-Key
+		}
+	}
+
+	# Alamat API tidak dibuka di website publik. Hanya aplikasi yang memakainya.
+	handle /api/* {
+		respond "Tidak ditemukan" 404
+	}
+
+	handle {
+		reverse_proxy web:4321 {
+			header_up -X-Internal-Key
+		}
+	}
+}
+
+{$APP_ADDRESS} {
+	import keamanan
+
+	header {
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
-		-Server
 	}
 
 	handle /api/* {
-		reverse_proxy api:3000
+		reverse_proxy api:3000 {
+			header_up -X-Internal-Key
+		}
 	}
 	handle {
 		root * /srv

@@ -13,6 +13,8 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
 COPY package.json ./
+# Folder gambar website. Dipasang sebagai volume, jadi harus milik pengguna non-root.
+RUN mkdir -p /data/media && chown -R node:node /data
 USER node
 EXPOSE 3000
 CMD ["node", "dist/server.js"]

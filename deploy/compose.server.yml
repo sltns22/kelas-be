@@ -3,8 +3,13 @@
 #   docker compose -p kelas-prod    --env-file .env.production -f deploy/compose.server.yml up -d
 # Migrasi dijalankan manual setelah backup:
 #   docker compose -p kelas-prod --env-file .env.production -f deploy/compose.server.yml run --rm migrate
-# Wajib diisi di berkas env: APP_ENV, POSTGRES_PASSWORD, DB_NAME, SESSION_SECRET, KELAS_IMAGE
-# Opsional: SITE_ADDRESS (bawaan :80), COOKIE_SECURE (bawaan true), HTTP_PORT, HTTPS_PORT
+#
+# Wajib diisi di berkas env:
+#   APP_ENV, POSTGRES_PASSWORD, DB_NAME, SESSION_SECRET, INTERNAL_API_KEY (>= 32 karakter, acak)
+#   KELAS_IMAGE (aplikasi dan API), KELAS_WEB_IMAGE (website publik)
+#   SCHOOL_SLUG (slug sekolah di basis data), WEB_ADDRESS, APP_ADDRESS
+#   SITE_URL (alamat publik website), APP_URL (alamat publik aplikasi)
+# Opsional: COOKIE_SECURE (bawaan true), HTTP_PORT, HTTPS_PORT, LOG_LEVEL
 x-api-env: &api-env
   APP_ENV: ${APP_ENV:?isi APP_ENV}
   HOST: 0.0.0.0
@@ -12,6 +17,8 @@ x-api-env: &api-env
   LOG_LEVEL: ${LOG_LEVEL:-info}
   DATABASE_URL: postgres://kelas:${POSTGRES_PASSWORD}@db:5432/${DB_NAME}
   SESSION_SECRET: ${SESSION_SECRET:?isi SESSION_SECRET}
+  INTERNAL_API_KEY: ${INTERNAL_API_KEY:?isi INTERNAL_API_KEY}
+  MEDIA_DIR: /data/media
   TRUST_PROXY: 'true'
   COOKIE_SECURE: ${COOKIE_SECURE:-true}
 
@@ -36,13 +43,30 @@ services:
       db:
         condition: service_healthy
     environment: *api-env
+    volumes:
+      - media:/data/media
+  web:
+    image: ${KELAS_WEB_IMAGE:?isi KELAS_WEB_IMAGE}
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      HOST: 0.0.0.0
+      PORT: '4321'
+      SCHOOL_SLUG: ${SCHOOL_SLUG:?isi SCHOOL_SLUG}
+      API_URL: http://api:3000
+      APP_URL: ${APP_URL:?isi APP_URL}
+      SITE_URL: ${SITE_URL:?isi SITE_URL}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?isi INTERNAL_API_KEY}
   proxy:
     image: caddy:2
     restart: unless-stopped
     depends_on:
       - api
+      - web
     environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+      WEB_ADDRESS: ${WEB_ADDRESS:?isi WEB_ADDRESS}
+      APP_ADDRESS: ${APP_ADDRESS:?isi APP_ADDRESS}
     ports:
       - '${HTTP_PORT:-80}:80'
       - '${HTTPS_PORT:-443}:443'
@@ -66,7 +90,10 @@ services:
       db:
         condition: service_healthy
     environment: *api-env
+    volumes:
+      - media:/data/media
     command: ['npm', 'run', 'seed:deploy']
 volumes:
   dbdata:
+  media:
   caddydata:

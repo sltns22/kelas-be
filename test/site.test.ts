@@ -342,6 +342,35 @@ describe('pengaturan dan halaman', () => {
   });
 });
 
+describe('batas laju dan server website', () => {
+  const KEY = 'k'.repeat(40);
+  const url = `/api/public/schools/${SCHOOL}/staff`;
+
+  async function burst(headers: Record<string, string>, count: number): Promise<number[]> {
+    const withKey = await buildApp({ ...testEnv, INTERNAL_API_KEY: KEY }, { db });
+    const codes: number[] = [];
+    for (let i = 0; i < count; i++) codes.push((await withKey.inject({ method: 'GET', url, headers })).statusCode);
+    await withKey.close();
+    return codes;
+  }
+
+  it('tanpa kunci internal, pengunjung dibatasi', async () => {
+    const codes = await burst({}, 650);
+    expect(codes.slice(0, 600).every((c) => c === 200)).toBe(true);
+    expect(codes.slice(600).some((c) => c === 429)).toBe(true);
+  });
+
+  it('dengan kunci internal yang benar, tidak dibatasi', async () => {
+    const codes = await burst({ 'x-internal-key': KEY }, 650);
+    expect(codes.every((c) => c === 200)).toBe(true);
+  });
+
+  it('kunci yang salah tidak memberi pengecualian', async () => {
+    const codes = await burst({ 'x-internal-key': 'x'.repeat(40) }, 650);
+    expect(codes.some((c) => c === 429)).toBe(true);
+  });
+});
+
 describe('jejak audit', () => {
   it('perubahan website tercatat', async () => {
     const { rows } = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM audit_logs WHERE action LIKE 'site.%'");

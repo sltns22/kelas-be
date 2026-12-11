@@ -24,6 +24,7 @@ import { registerAuth } from './modules/identity/auth.guard.js';
 import { authRoutes } from './modules/identity/auth.routes.js';
 import { createDb, type Db } from './shared/db.js';
 import { registerErrorHandler } from './shared/error-handler.js';
+import { hasInternalKey } from './shared/internal-key.js';
 
 export interface AppDeps {
   /** Untuk pengujian. Bila kosong, pool PostgreSQL dibuat dari DATABASE_URL. */
@@ -53,7 +54,12 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
 
   await app.register(helmet);
   await app.register(cookie, { secret: env.SESSION_SECRET });
-  await app.register(rateLimit, GLOBAL_RATE_LIMIT);
+  await app.register(rateLimit, {
+    ...GLOBAL_RATE_LIMIT,
+    // Server website memanggil API dari satu alamat. Tanpa pengecualian ini semua pengunjung
+    // berbagi satu jatah dan website menampilkan galat saat ramai.
+    allowList: (req) => hasInternalKey(req, env.INTERNAL_API_KEY),
+  });
   await app.register(swagger, {
     openapi: { info: { title: 'KELAS API', version: '0.1.0' } },
     transform: jsonSchemaTransform,

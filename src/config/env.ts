@@ -18,6 +18,12 @@ const schema = z.object({
     .transform((v) => v === 'true'),
   /** Folder penyimpanan gambar website. Harus ikut dibackup. Di Docker: volume. */
   MEDIA_DIR: z.string().default('./data/media'),
+  /**
+   * Kunci rahasia untuk server website (kelas-web) saat memanggil API publik dari dalam jaringan.
+   * Permintaan dengan kunci ini tidak dihitung dalam batas laju, jika tidak seluruh pengunjung
+   * website akan berbagi satu jatah karena datang dari satu alamat. Minimal 32 karakter.
+   */
+  INTERNAL_API_KEY: z.string().min(32).optional(),
   /** Isi true hanya bila berada di belakang Caddy, agar IP klien dibaca dengan benar. */
   TRUST_PROXY: z
     .enum(['true', 'false'])
