@@ -64,6 +64,33 @@ describe('website publik: hanya yang terbit', () => {
     expect(res.headers['cache-control']).toContain('public');
   });
 
+  it('beranda memuat angka agregat yang sesuai data, tanpa nama, dan tidak tercampur sekolah lain', async () => {
+    const res = await call(null, 'GET', `/api/public/schools/${SCHOOL}/home`);
+    const body = res.json();
+    // Seed: 14 murid aktif (4A dan 5A), 5 guru tampil, 3 prestasi, 3 album terbit (1 draf), 4 berita terbit (1 draf).
+    expect(body.stats).toEqual({ students: 14, staff: 5, achievements: 3, albums: 3, posts: 4 });
+    expect(body.settings.foundedYear).toBe(1982);
+    for (const name of ['Adi Nugroho', 'Dewi Lestari', 'Siswa Sekolah Lain']) expect(res.body).not.toContain(name);
+    expect(res.body).not.toMatch(/"nis"|full_name|fullName/);
+
+    const other = (await call(null, 'GET', '/api/public/schools/sd-lain/home')).json();
+    // Sekolah lain punya 1 murid aktif dan belum punya konten website.
+    expect(other.stats).toEqual({ students: 1, staff: 0, achievements: 0, albums: 0, posts: 0 });
+    expect(other.settings.foundedYear).toBeNull();
+  });
+
+  it('murid nonaktif tidak ikut dihitung', async () => {
+    const before = (await call(null, 'GET', `/api/public/schools/${SCHOOL}/home`)).json().stats.students;
+    const [first] = ids.students5A;
+    await db.query('UPDATE students SET is_active = false WHERE id = $1', [first]);
+    try {
+      const after = (await call(null, 'GET', `/api/public/schools/${SCHOOL}/home`)).json().stats.students;
+      expect(after).toBe(before - 1);
+    } finally {
+      await db.query('UPDATE students SET is_active = true WHERE id = $1', [first]);
+    }
+  });
+
   it('draf tidak muncul di daftar maupun lewat alamatnya', async () => {
     const list = (await call(null, 'GET', `/api/public/schools/${SCHOOL}/posts?pageSize=30`)).json() as { items: { title: string; slug: string }[]; total: number };
     expect(list.items.map((p) => p.title)).not.toContain('Rencana Kegiatan Pentas Seni Akhir Semester');
@@ -324,6 +351,28 @@ describe('pengaturan dan halaman', () => {
     expect(page.statusCode).toBe(200);
     expect((await call(null, 'GET', `/api/public/schools/${SCHOOL}/pages/profil`)).json()).toMatchObject({ title: 'Profil Baru', body: 'Isi baru.' });
     expect((await call('admin', 'PUT', '/api/admin/site/pages/rahasia', { title: 'x', body: 'y' })).statusCode).toBe(400);
+  });
+
+  it('tahun berdiri opsional, dibatasi 1800 sampai 2100, dan tampil di website', async () => {
+    const current = (await call('admin', 'GET', '/api/admin/site/settings')).json();
+    expect(current.foundedYear).toBe(1982);
+    for (const bad of [1799, 2101, 1990.5, '1982']) {
+      expect((await call('admin', 'PUT', '/api/admin/site/settings', { ...current, foundedYear: bad })).statusCode).toBe(400);
+    }
+    const cleared = await call('admin', 'PUT', '/api/admin/site/settings', { ...current, foundedYear: null });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json().foundedYear).toBeNull();
+    expect((await call(null, 'GET', `/api/public/schools/${SCHOOL}`)).json().settings.foundedYear).toBeNull();
+
+    // Klien lama yang belum mengirim kolom ini: dianggap kosong, bukan galat.
+    const withoutYear = { ...current };
+    delete withoutYear.foundedYear;
+    expect((await call('admin', 'PUT', '/api/admin/site/settings', withoutYear)).json().foundedYear).toBeNull();
+
+    const saved = await call('admin', 'PUT', '/api/admin/site/settings', { ...current, foundedYear: 1975 });
+    expect(saved.json().foundedYear).toBe(1975);
+    expect((await call(null, 'GET', `/api/public/schools/${SCHOOL}`)).json().settings.foundedYear).toBe(1975);
+    await call('admin', 'PUT', '/api/admin/site/settings', current);
   });
 
   it('guru dan prestasi yang disembunyikan tidak tampil umum', async () => {

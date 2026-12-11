@@ -55,7 +55,17 @@ const SETTINGS_DEFAULTS: SettingsInput = {
   instagramUrl: '',
   youtubeUrl: '',
   ppdbOpen: false,
+  foundedYear: null,
 };
+
+/** Angka agregat untuk website. Hanya jumlah, tanpa nama atau data pribadi. */
+export interface PublicStats {
+  students: number;
+  staff: number;
+  achievements: number;
+  albums: number;
+  posts: number;
+}
 
 export interface PostSummary {
   id: string;
@@ -202,7 +212,8 @@ export const siteRepository = {
       `SELECT s.tagline, s.hero_title AS "heroTitle", s.hero_subtitle AS "heroSubtitle",
               s.hero_media_id AS "heroMediaId", s.address, s.phone, s.whatsapp, s.email,
               s.maps_url AS "mapsUrl", s.facebook_url AS "facebookUrl", s.instagram_url AS "instagramUrl",
-              s.youtube_url AS "youtubeUrl", s.ppdb_open AS "ppdbOpen", ${refJson('m')} AS "heroMedia"
+              s.youtube_url AS "youtubeUrl", s.ppdb_open AS "ppdbOpen", s.founded_year AS "foundedYear",
+              ${refJson('m')} AS "heroMedia"
          FROM site_settings s LEFT JOIN media m ON m.id = s.hero_media_id
         WHERE s.school_id = $1`,
       [schoolId],
@@ -213,17 +224,33 @@ export const siteRepository = {
   async saveSettings(db: Db, schoolId: string, v: SettingsInput): Promise<void> {
     await db.query(
       `INSERT INTO site_settings (school_id, tagline, hero_title, hero_subtitle, hero_media_id, address, phone,
-                                  whatsapp, email, maps_url, facebook_url, instagram_url, youtube_url, ppdb_open)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                                  whatsapp, email, maps_url, facebook_url, instagram_url, youtube_url, ppdb_open,
+                                  founded_year)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        ON CONFLICT (school_id) DO UPDATE SET
          tagline = EXCLUDED.tagline, hero_title = EXCLUDED.hero_title, hero_subtitle = EXCLUDED.hero_subtitle,
          hero_media_id = EXCLUDED.hero_media_id, address = EXCLUDED.address, phone = EXCLUDED.phone,
          whatsapp = EXCLUDED.whatsapp, email = EXCLUDED.email, maps_url = EXCLUDED.maps_url,
          facebook_url = EXCLUDED.facebook_url, instagram_url = EXCLUDED.instagram_url,
-         youtube_url = EXCLUDED.youtube_url, ppdb_open = EXCLUDED.ppdb_open, updated_at = now()`,
+         youtube_url = EXCLUDED.youtube_url, ppdb_open = EXCLUDED.ppdb_open,
+         founded_year = EXCLUDED.founded_year, updated_at = now()`,
       [schoolId, v.tagline, v.heroTitle, v.heroSubtitle, v.heroMediaId, v.address, v.phone, v.whatsapp, v.email,
-        v.mapsUrl, v.facebookUrl, v.instagramUrl, v.youtubeUrl, v.ppdbOpen],
+        v.mapsUrl, v.facebookUrl, v.instagramUrl, v.youtubeUrl, v.ppdbOpen, v.foundedYear],
     );
+  },
+
+  /** Jumlah murid aktif, guru dan prestasi yang tampil, album dan berita yang terbit. Tanpa nama. */
+  async publicStats(db: Db, schoolId: string): Promise<PublicStats> {
+    const { rows } = await db.query<PublicStats>(
+      `SELECT
+         (SELECT count(*)::int FROM students WHERE school_id = $1 AND is_active) AS students,
+         (SELECT count(*)::int FROM staff_profiles WHERE school_id = $1 AND is_visible) AS staff,
+         (SELECT count(*)::int FROM achievements WHERE school_id = $1 AND is_visible) AS achievements,
+         (SELECT count(*)::int FROM albums WHERE school_id = $1 AND status = 'published') AS albums,
+         (SELECT count(*)::int FROM posts p WHERE p.school_id = $1 AND ${PUBLIC_POST}) AS posts`,
+      [schoolId],
+    );
+    return rows[0] ?? { students: 0, staff: 0, achievements: 0, albums: 0, posts: 0 };
   },
 
   async getPage(db: Db, schoolId: string, slug: string): Promise<{ slug: string; title: string; body: string; updatedAt: Date | null }> {

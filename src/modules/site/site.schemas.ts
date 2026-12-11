@@ -51,6 +51,8 @@ export const settingsInputSchema = z.object({
   instagramUrl: httpUrl,
   youtubeUrl: httpUrl,
   ppdbOpen: z.boolean(),
+  /** Tahun berdiri sekolah, opsional. Kosong berarti tidak ditampilkan. */
+  foundedYear: z.number().int().min(1800).max(2100).nullable().default(null),
 });
 export type SettingsInput = z.infer<typeof settingsInputSchema>;
 

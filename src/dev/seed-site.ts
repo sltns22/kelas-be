@@ -142,6 +142,7 @@ export async function seedSite(db: Db, schoolId: string, adminUserId: string, op
     instagramUrl: 'https://instagram.com/sdnegeridemo',
     youtubeUrl: '',
     ppdbOpen: true,
+    foundedYear: 1982,
   });
 
   await siteRepository.savePage(db, schoolId, 'profil', 'Profil sekolah', PROFIL);

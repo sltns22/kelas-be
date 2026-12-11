@@ -4097,6 +4097,13 @@
                     "ppdbOpen": {
                       "type": "boolean"
                     },
+                    "foundedYear": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 1800,
+                      "maximum": 2100
+                    },
                     "heroMedia": {
                       "nullable": true,
                       "type": "object",
@@ -4143,6 +4150,7 @@
                     "instagramUrl",
                     "youtubeUrl",
                     "ppdbOpen",
+                    "foundedYear",
                     "heroMedia"
                   ],
                   "additionalProperties": false
@@ -4216,6 +4224,13 @@
                   },
                   "ppdbOpen": {
                     "type": "boolean"
+                  },
+                  "foundedYear": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 1800,
+                    "maximum": 2100
                   }
                 },
                 "required": [
@@ -4298,6 +4313,13 @@
                     "ppdbOpen": {
                       "type": "boolean"
                     },
+                    "foundedYear": {
+                      "default": null,
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 1800,
+                      "maximum": 2100
+                    },
                     "heroMedia": {
                       "nullable": true,
                       "type": "object",
@@ -4344,6 +4366,7 @@
                     "instagramUrl",
                     "youtubeUrl",
                     "ppdbOpen",
+                    "foundedYear",
                     "heroMedia"
                   ],
                   "additionalProperties": false
@@ -6082,7 +6105,7 @@
     },
     "/api/public/schools/{school}/home": {
       "get": {
-        "summary": "Data beranda: pengaturan, berita terbaru, kegiatan terbaru, prestasi",
+        "summary": "Data beranda: pengaturan, berita terbaru, kegiatan terbaru, prestasi, dan angka agregat",
         "tags": [
           "website-publik"
         ],
@@ -6195,6 +6218,12 @@
                         },
                         "ppdbOpen": {
                           "type": "boolean"
+                        },
+                        "foundedYear": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -6210,7 +6239,8 @@
                         "facebookUrl",
                         "instagramUrl",
                         "youtubeUrl",
-                        "ppdbOpen"
+                        "ppdbOpen",
+                        "foundedYear"
                       ],
                       "additionalProperties": false
                     },
@@ -6449,6 +6479,44 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "students": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "staff": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "achievements": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "albums": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "posts": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "students",
+                        "staff",
+                        "achievements",
+                        "albums",
+                        "posts"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -6456,7 +6524,8 @@
                     "settings",
                     "posts",
                     "albums",
-                    "achievements"
+                    "achievements",
+                    "stats"
                   ],
                   "additionalProperties": false
                 }
@@ -6581,6 +6650,12 @@
                         },
                         "ppdbOpen": {
                           "type": "boolean"
+                        },
+                        "foundedYear": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -6596,7 +6671,8 @@
                         "facebookUrl",
                         "instagramUrl",
                         "youtubeUrl",
-                        "ppdbOpen"
+                        "ppdbOpen",
+                        "foundedYear"
                       ],
                       "additionalProperties": false
                     }

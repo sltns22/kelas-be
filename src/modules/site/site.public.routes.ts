@@ -40,6 +40,16 @@ const publicSettingsSchema = z.object({
   instagramUrl: z.string(),
   youtubeUrl: z.string(),
   ppdbOpen: z.boolean(),
+  foundedYear: z.number().int().nullable(),
+});
+
+/** Angka agregat untuk beranda. Hanya jumlah; tidak ada nama atau data pribadi. */
+const publicStatsSchema = z.object({
+  students: z.number().int(),
+  staff: z.number().int(),
+  achievements: z.number().int(),
+  albums: z.number().int(),
+  posts: z.number().int(),
 });
 
 const schoolSchema = z.object({ name: z.string(), level: z.string(), slug: z.string() });
@@ -63,6 +73,7 @@ const toPublicSettings = (s: SettingsRow) => ({
   instagramUrl: s.instagramUrl,
   youtubeUrl: s.youtubeUrl,
   ppdbOpen: s.ppdbOpen,
+  foundedYear: s.foundedYear,
 });
 
 /** Semua rute tanpa login. Hanya konten yang sudah terbit, dengan batas laju dan cache singkat. */
@@ -82,7 +93,7 @@ export const sitePublicRoutes: FastifyPluginAsyncZod<{ db: Db; env: Env }> = asy
       ...base,
       schema: {
         tags: tag,
-        summary: 'Data beranda: pengaturan, berita terbaru, kegiatan terbaru, prestasi',
+        summary: 'Data beranda: pengaturan, berita terbaru, kegiatan terbaru, prestasi, dan angka agregat',
         params: schoolParams,
         response: {
           200: z.object({
@@ -91,17 +102,19 @@ export const sitePublicRoutes: FastifyPluginAsyncZod<{ db: Db; env: Env }> = asy
             posts: z.array(postSummarySchema),
             albums: z.array(albumSummarySchema),
             achievements: z.array(achievementSchema),
+            stats: publicStatsSchema,
           }),
         },
       },
     },
     async (req, reply) => {
       const school = await schoolOr404(req.params.school);
-      const [settings, posts, albums, achievements] = await Promise.all([
+      const [settings, posts, albums, achievements, stats] = await Promise.all([
         siteRepository.getSettings(db, school.id),
         siteRepository.listPostsPublic(db, school.id, undefined, HOME_ITEMS, 0),
         siteRepository.listAlbumsPublic(db, school.id, HOME_ITEMS, 0),
         siteRepository.listAchievements(db, school.id, true),
+        siteRepository.publicStats(db, school.id),
       ]);
       void reply.header('Cache-Control', JSON_CACHE);
       return {
@@ -110,6 +123,7 @@ export const sitePublicRoutes: FastifyPluginAsyncZod<{ db: Db; env: Env }> = asy
         posts: posts.items.map(postDto),
         albums: albums.items,
         achievements: achievements.slice(0, 3).map(achievementDto),
+        stats,
       };
     },
   );
