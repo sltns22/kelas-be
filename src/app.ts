@@ -18,6 +18,8 @@ import { healthRoutes } from './modules/health/health.routes.js';
 import { leaveRoutes } from './modules/leave/leave.routes.js';
 import { learningRoutes } from './modules/learning/learning.routes.js';
 import { scheduleRoutes } from './modules/schedule/schedule.routes.js';
+import { siteAdminRoutes } from './modules/site/site.admin.routes.js';
+import { sitePublicRoutes } from './modules/site/site.public.routes.js';
 import { registerAuth } from './modules/identity/auth.guard.js';
 import { authRoutes } from './modules/identity/auth.routes.js';
 import { createDb, type Db } from './shared/db.js';
@@ -69,6 +71,8 @@ export async function buildApp(env: Env, deps: AppDeps = {}) {
   await app.register(learningRoutes, { prefix: '/api', db });
   await app.register(scheduleRoutes, { prefix: '/api', db });
   await app.register(adminRoutes, { prefix: '/api', db });
+  await app.register(siteAdminRoutes, { prefix: '/api', db, env });
+  await app.register(sitePublicRoutes, { prefix: '/api', db, env });
 
   return app;
 }

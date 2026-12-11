@@ -2,6 +2,7 @@ import { addDays, CURRENT_ACADEMIC_YEAR, CURRENT_TERM, todayInSchool } from '../
 import { hashPassword } from '../modules/identity/password.js';
 import type { Role } from '../modules/identity/permissions.js';
 import type { Db } from '../shared/db.js';
+import { seedSite } from './seed-site.js';
 
 /** Kata sandi semua akun demo. Hanya untuk development dan pengujian. */
 export const DEMO_PASSWORD = 'demo12345';
@@ -32,7 +33,12 @@ export async function resetData(db: Db): Promise<void> {
   await db.query('TRUNCATE TABLE schools, users RESTART IDENTITY CASCADE');
 }
 
-export async function seedDemo(db: Db): Promise<DemoIds> {
+export interface SeedOptions {
+  /** Folder gambar website. Bila kosong, website contoh dibuat tanpa gambar. */
+  mediaDir?: string | undefined;
+}
+
+export async function seedDemo(db: Db, options: SeedOptions = {}): Promise<DemoIds> {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
 
   async function addUser(loginId: string, fullName: string): Promise<string> {
@@ -58,12 +64,12 @@ export async function seedDemo(db: Db): Promise<DemoIds> {
 
   const schoolA = await insertId(
     db,
-    `INSERT INTO schools (name, level, report_template) VALUES ('SD Negeri Demo', 'SD', 'A') RETURNING id`,
+    `INSERT INTO schools (name, level, report_template, slug) VALUES ('SD Negeri Demo', 'SD', 'A', 'sd-negeri-demo') RETURNING id`,
     [],
   );
   const schoolB = await insertId(
     db,
-    `INSERT INTO schools (name, level, report_template) VALUES ('SD Lain', 'SD', 'B') RETURNING id`,
+    `INSERT INTO schools (name, level, report_template, slug) VALUES ('SD Lain', 'SD', 'B', 'sd-lain') RETURNING id`,
     [],
   );
 
@@ -252,6 +258,8 @@ export async function seedDemo(db: Db): Promise<DemoIds> {
      VALUES ($1, $2, 'Bawa alat gambar', 'Kelas 4A membawa pensil warna hari Senin.', $3)`,
     [schoolA, class4A, guru1],
   );
+
+  await seedSite(db, schoolA, admin, { mediaDir: options.mediaDir });
 
   return { schoolA, schoolB, class4A, class5A, classB, subjects, students4A, students5A, studentB, mathTask, leaveId };
 }

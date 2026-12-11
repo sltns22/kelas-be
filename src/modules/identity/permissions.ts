@@ -16,7 +16,8 @@ export type Permission =
   | 'grade:write'
   | 'report:note'
   | 'report:publish'
-  | 'announcement:write';
+  | 'announcement:write'
+  | 'site:manage';
 
 /** Daftar izin per peran. Peran siswa dan wali hanya membaca data miliknya (dicek terpisah). */
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
@@ -29,8 +30,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'report:note',
     'report:publish',
     'announcement:write',
+    'site:manage',
   ],
-  principal: ['class:read', 'student:read', 'report:publish', 'announcement:write'],
+  principal: ['class:read', 'student:read', 'report:publish', 'announcement:write', 'site:manage'],
   teacher: ['class:read', 'student:read', 'attendance:write', 'grade:write'],
   homeroom_teacher: [
     'class:read',

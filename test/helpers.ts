@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { loadEnv } from '../src/config/env.js';
 import { DEMO_PASSWORD } from '../src/dev/seed-demo.js';
@@ -10,6 +13,7 @@ export const testEnv = loadEnv({
   DATABASE_URL: TEST_DB_URL,
   SESSION_SECRET: 'x'.repeat(32),
   LOGIN_RATE_LIMIT_MAX: '1000',
+  MEDIA_DIR: mkdtempSync(join(tmpdir(), 'kelas-media-')),
 });
 
 export function fakeDb(overrides: Partial<Db> = {}): Db {

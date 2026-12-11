@@ -16,6 +16,8 @@ const schema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((v) => v === 'true'),
+  /** Folder penyimpanan gambar website. Harus ikut dibackup. Di Docker: volume. */
+  MEDIA_DIR: z.string().default('./data/media'),
   /** Isi true hanya bila berada di belakang Caddy, agar IP klien dibaca dengan benar. */
   TRUST_PROXY: z
     .enum(['true', 'false'])
